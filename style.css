@@ -65,3 +65,11 @@ text-align:center;transition:transform .25s;z-index:9;font-weight:600}
 .small{font-size:13px;color:var(--muted)}a{color:var(--warn)}
 details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
 summary{cursor:pointer;font-weight:700}
+
+.dep-link{display:inline-block;padding:2px 9px;margin:2px 2px 2px 0;border:1px solid var(--line);
+border-radius:999px;text-decoration:none;font-size:13px;font-weight:600;background:var(--card2)}
+.dep-link.dep-wait{color:var(--warn);border-color:var(--warn)}
+.dep-link.dep-done{color:var(--ok);border-color:var(--ok);text-decoration:line-through}
+.dep-link:active{transform:translateY(1px)}
+.task.highlight{animation:hl 2.2s ease-out}
+@keyframes hl{0%,55%{outline:3px solid var(--warn);background:#4a3517}100%{outline:3px solid transparent}}

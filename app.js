@@ -183,9 +183,14 @@
     const st = statusOf(task), rec = raw(task.id);
     const overdue = st === "in_progress" && rec.startedAt && (Date.now() - rec.startedAt) > task.minutes * 60000;
     const actual = rec.completedAt && rec.startedAt ? fmtClock(rec.completedAt - rec.startedAt) : null;
+    const depLink = d => {
+      const t = byId[d];
+      return `<a class="dep-link ${isComplete(d) ? "dep-done" : "dep-wait"}" href="board.html?room=${room}#task-${d}" title="${esc(t.title)} — ${esc(personLabel(t.owner))}">${isComplete(d) ? "✓" : "⏳"} ${d} · ${t.owner}${state.names[t.owner] ? " (" + esc(state.names[t.owner]) + ")" : ""}</a>`;
+    };
     const deps = task.deps.length
-      ? `<div class="deps">Deps: ${task.deps.map(d => `<span class="${isComplete(d) ? "dep-done" : "dep-wait"}">${d}</span>`).join(" ")}</div>` : "";
-    const blockedBy = st === "pending" ? `<div class="blockedby">Waiting on ${blockers(task).map(b => `${b.id} (${personLabel(b.owner)})`).join(", ")}</div>` : "";
+      ? `<div class="deps">Depends on: ${task.deps.map(depLink).join(" ")}</div>` : "";
+    const blockedBy = st === "pending" ? `<div class="blockedby">⛔ Blocked by: ${blockers(task).map(b =>
+        `<a class="dep-link dep-wait" href="board.html?room=${room}#task-${b.id}">${b.id} · ${esc(b.title)} — ${esc(personLabel(b.owner))}</a>`).join(" ")}</div>` : "";
     let actions = "";
     if (opts.actions !== false) {
       if (st === "ready") actions = `<button class="btn primary" data-act="start" data-id="${task.id}">Start</button>

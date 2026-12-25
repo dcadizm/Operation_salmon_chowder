@@ -7,6 +7,16 @@ const A = window.OSCApp, D = A.D;
 document.getElementById("nav").innerHTML = A.nav("board.html");
 document.getElementById("foot").innerHTML = A.footer();
 let fRole = "ALL", fStatus = "ALL", fPhase = "ALL";
+function focusHashTask() {
+  const m = location.hash.match(/^#task-([A-Z]\d+)$/);
+  if (!m) return;
+  const el = document.getElementById("task-" + m[1]);
+  if (el) {
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("highlight"); void el.offsetWidth; el.classList.add("highlight");
+  }
+}
+window.addEventListener("hashchange", () => { fRole = fStatus = fPhase = "ALL"; render(); focusHashTask(); });
 
 function filterBar(label, values, current, attr) {
   return `<div class="filters"><span class="small" style="align-self:center">${label}</span>` +
@@ -41,5 +51,5 @@ function render() {
   document.querySelectorAll("[data-fstatus]").forEach(b => b.onclick = () => { fStatus = b.dataset.fstatus; render(); });
   document.querySelectorAll("[data-fphase]").forEach(b => b.onclick = () => { fPhase = b.dataset.fphase; render(); });
 }
-A.onRender(render);
+A.onRender(() => { render(); focusHashTask(); });
 </script></body></html>
