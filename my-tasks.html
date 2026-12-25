@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Operation SALMON CHOWDER — My tasks</title><link rel="stylesheet" href="style.css"></head>
 <body><div id="nav"></div><main id="app"></main><div id="foot"></div>
-<script src="data.js"></script><script src="app.js"></script><script>
+<script src="data.js"></script><script src="firebase-config.js"></script><script src="app.js"></script><script>
 const A = window.OSCApp, D = A.D;
 document.getElementById("nav").innerHTML = A.nav("my-tasks.html");
 document.getElementById("foot").innerHTML = A.footer();
@@ -13,13 +13,15 @@ function render() {
     Object.entries(D.roles).map(([code, r]) => `
       <button data-role="${code}" style="--c:${r.color}" class="${role === code ? "sel" : ""}">
         <strong>${code}</strong><span class="t">${A.esc(r.title)}</span>
-        <span class="t">${s.names[code] ? "👤 " + A.esc(s.names[code]) : "unclaimed"}</span>
+        <span class="t">${s.names[code] ? "👤 claimed by " + A.esc(s.names[code]) : "unclaimed"}</span>
       </button>`).join("") + `</div>`;
 
   if (role) {
     const r = D.roles[role];
+    const claimedBy = s.names[role];
     html += `<div class="card"><strong>${role} — ${A.esc(r.title)}</strong><p>${A.esc(r.resp)}</p>
-      <label>Your name (human resource provisioning)</label>
+      ${claimedBy ? `<p class="small">👤 This role is claimed by <strong>${A.esc(claimedBy)}</strong>. If that's you, carry on. If not, you're viewing/assisting — pick an unclaimed role to claim your own.</p>` : ""}
+      <label>${claimedBy ? "Update the name on this role" : "Claim this role — your name (human resource provisioning)"}</label>
       <div class="row"><input id="nameBox" value="${A.esc(s.names[role] || "")}" placeholder="Name">
       <button class="btn" id="nameBtn" style="flex:0 0 auto">Save</button></div></div>`;
 
@@ -62,27 +64,29 @@ function render() {
   document.getElementById("app").innerHTML = html;
 
   document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => {
-    s.myRole = b.dataset.role; A.save(); A.toast(D.notifications.role); render();
+    A.setMyRole(b.dataset.role); A.toast(D.notifications.role); render();
   });
   const nb = document.getElementById("nameBtn");
   if (nb) nb.onclick = () => {
-    s.names[role] = document.getElementById("nameBox").value.trim(); A.save();
+    s.names[role] = document.getElementById("nameBox").value.trim();
+    A.patch(["names", role], s.names[role] || null);
     A.toast(D.notifications.join); render();
   };
   document.querySelectorAll("[data-bsi]").forEach(b => b.onclick = () => {
-    s.bsi = b.dataset.bsi; A.save();
+    s.bsi = b.dataset.bsi; A.patch(["bsi"], s.bsi);
     A.toast(s.bsi === "HIGH" ? D.notifications.highBsi : "BSI published: " + s.bsi); render();
   });
   document.querySelectorAll("[data-sup-claim]").forEach(b => b.onclick = () => {
     s.support[b.dataset.supClaim] = { claimedBy: role, status: "in_progress", startedAt: Date.now() };
-    A.save(); A.toast(D.notifications.support); render();
+    A.patch(["support", b.dataset.supClaim], s.support[b.dataset.supClaim]);
+    A.toast(D.notifications.support); render();
   });
   document.querySelectorAll("[data-sup-done]").forEach(b => b.onclick = () => {
     const rec = s.support[b.dataset.supDone]; rec.status = "complete"; rec.completedAt = Date.now();
-    A.save(); render();
+    A.patch(["support", b.dataset.supDone], rec); render();
   });
   document.querySelectorAll("[data-sup-drop]").forEach(b => b.onclick = () => {
-    delete s.support[b.dataset.supDrop]; A.save(); render();
+    delete s.support[b.dataset.supDrop]; A.patch(["support", b.dataset.supDrop], null); render();
   });
 }
 A.onRender(render);

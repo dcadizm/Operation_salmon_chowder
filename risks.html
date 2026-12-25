@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Operation SALMON CHOWDER — Risk register</title><link rel="stylesheet" href="style.css"></head>
 <body><div id="nav"></div><main id="app"></main><div id="foot"></div>
-<script src="data.js"></script><script src="app.js"></script><script>
+<script src="data.js"></script><script src="firebase-config.js"></script><script src="app.js"></script><script>
 const A = window.OSCApp, D = A.D;
 document.getElementById("nav").innerHTML = A.nav("risks.html");
 document.getElementById("foot").innerHTML = A.footer();
@@ -42,7 +42,7 @@ function render() {
     <li><strong>Retrospective:</strong> over dinner. No written action items.</li>
   </ul></div>`;
   document.querySelectorAll("[data-risk]").forEach(b => b.onclick = () => {
-    s.risks[b.dataset.risk] = b.dataset.to; A.save();
+    s.risks[b.dataset.risk] = b.dataset.to; A.patch(["risks", b.dataset.risk], b.dataset.to);
     if (b.dataset.to === "materialized") A.toast("Risk materialized. Blame has not yet been assigned.");
     render();
   });

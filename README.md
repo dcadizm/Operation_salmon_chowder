@@ -27,11 +27,16 @@ transcribed in full on the Documentation page.
 - **Statuses:** Pending → Ready → In Progress → Complete (Blocked from In Progress).
 - **Timers:** project elapsed time plus per-task running time vs. estimate
   ("schedule variance detected" when over).
-- **State:** stored in `localStorage` on each device. GitHub Pages is static
-  hosting — there is no server to sync five phones. Run one host device as
-  source of truth, or use Export/Import on the Overview to move state.
-  True multiplayer sync needs a small backend (e.g. Firebase); only the
-  state layer in `app.js` (`load`/`save`) would need to change.
+- **State:** shared live via Firebase Realtime Database (free Spark plan).
+  State lives at `/rooms/<room-code>`; everyone who opens the crew link
+  (`?room=<code>`, copyable from the Overview) joins the same operation —
+  role claims, task completions, BSI and risks sync to all phones and
+  persist. Writes are granular so simultaneous actions don't clobber each
+  other. Your own role selection stays on your device; `localStorage` is
+  only an offline cache. Anyone with the room link can update the
+  operation. Database rules allow read/write only under
+  `/rooms/<room-code>`; the room list cannot be enumerated.
+  Config lives in `firebase-config.js` (public identifiers, not secrets).
 - No build step, no dependencies: plain HTML/CSS/JS. Serve the folder with
   any static host or GitHub Pages (branch `main`, folder `/ (root)`).
 

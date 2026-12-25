@@ -1,16 +1,36 @@
 // Operation SALMON CHOWDER — shared state + helpers.
-// State lives in localStorage on this device. GitHub Pages is static hosting:
-// there is no server to sync five phones. Export/import (Overview page) moves
-// state between devices; a real backend can replace load()/save() later.
+//
+// Sync: Firebase Realtime Database REST + Server-Sent Events (no SDK needed).
+// Shared state lives at /rooms/<room-code> in the database; every device with
+// the room link reads/writes it and receives live updates. Writes are granular
+// (one task / name / risk at a time) so simultaneous crew actions don't
+// clobber each other. localStorage is only an offline cache + your own role.
+// Without a databaseURL in firebase-config.js it falls back to local-only.
 (function () {
-  const KEY = "osc-state-v1";
   const D = window.OSC;
   const byId = Object.fromEntries(D.tasks.map(t => [t.id, t]));
+  const FB = window.OSC_FIREBASE || {};
+  const DB = FB.databaseURL ? FB.databaseURL.replace(/\/$/, "") : null;
+
+  // ---- room: ?room=<code> in the link is the shared operation
+  function sanitizeRoom(r) { return /^[a-z0-9][a-z0-9-]{3,39}$/.test(r || "") ? r : null; }
+  let room = sanitizeRoom(new URLSearchParams(location.search).get("room"))
+    || sanitizeRoom(localStorage.getItem("osc-room"));
+  if (!room) {
+    room = "chowder-" + Array.from(crypto.getRandomValues(new Uint8Array(6)),
+      b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+  }
+  localStorage.setItem("osc-room", room);
+  if (new URLSearchParams(location.search).get("room") !== room) {
+    const u = new URL(location.href); u.searchParams.set("room", room);
+    history.replaceState(null, "", u);
+  }
+  const CACHE_KEY = "osc-state-" + room;
 
   function blank() {
     return {
       startedAt: null, finishedAt: null,
-      myRole: null, names: {},          // role -> participant name
+      names: {},                        // role -> participant name (the claim)
       tasks: {},                        // id -> {status, startedAt, completedAt}
       support: {},                      // id -> {claimedBy, status, completedAt}
       bsi: null,                        // LOW | MEDIUM | HIGH
@@ -19,11 +39,68 @@
     };
   }
   let state;
-  try { state = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); }
+  try { state = Object.assign(blank(), JSON.parse(localStorage.getItem(CACHE_KEY) || "{}")); }
   catch (e) { state = blank(); }
+  state.myRole = localStorage.getItem("osc-myrole-" + room) || null; // per-device, never synced
 
-  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function sharedState() { const { myRole, ...rest } = state; return rest; }
+  function cache() { localStorage.setItem(CACHE_KEY, JSON.stringify(sharedState())); }
   function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+  // ---- sync engine
+  let syncStatus = DB ? "connecting" : "off";
+  let pendingRender = false;
+  function roomUrl(path) {
+    return DB + "/rooms/" + room + (path && path.length ? "/" + path.join("/") : "") + ".json";
+  }
+  function patch(path, value) {
+    cache();
+    if (!DB) return Promise.resolve();
+    return fetch(roomUrl(path), {
+      method: value == null ? "DELETE" : "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: value == null ? undefined : JSON.stringify(value)
+    }).then(r => { if (!r.ok) throw new Error(r.status); syncStatus = "live"; })
+      .catch(() => { syncStatus = "error"; toast("Sync failed — change kept on this device only. Check connection."); });
+  }
+  function putWhole() { return patch([], sharedState()); }
+
+  function setNested(path, value) {
+    if (!path.length) {
+      const myRole = state.myRole;
+      state = Object.assign(blank(), value || {}); state.myRole = myRole;
+      window.OSCApp.state = state; return;
+    }
+    let obj = state;
+    for (const k of path.slice(0, -1)) obj = obj[k] = obj[k] || {};
+    if (value == null) delete obj[path[path.length - 1]];
+    else obj[path[path.length - 1]] = value;
+  }
+  function applyRemote(type, payload) {
+    if (!payload) return;
+    const path = (payload.path || "/").split("/").filter(Boolean);
+    if (type === "put") setNested(path, payload.data);
+    else if (type === "patch" && payload.data) {
+      for (const [k, v] of Object.entries(payload.data)) setNested([...path, k], v);
+    } else return;
+    cache();
+    const ae = document.activeElement;
+    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) pendingRender = true;
+    else render();
+  }
+  document.addEventListener("focusout", () => {
+    if (pendingRender) { pendingRender = false; setTimeout(render, 50); }
+  });
+
+  if (DB) {
+    const es = new EventSource(roomUrl([]));
+    for (const type of ["put", "patch"]) {
+      es.addEventListener(type, e => { syncStatus = "live"; applyRemote(type, JSON.parse(e.data)); });
+    }
+    es.onerror = () => { if (syncStatus === "live") syncStatus = "connecting"; };
+    // Initialize an empty room so the crew link lands on a real operation.
+    fetch(roomUrl([])).then(r => r.json()).then(v => { if (v == null) putWhole(); }).catch(() => {});
+  }
 
   // ---- derived task status: pending / ready / in_progress / blocked / complete
   function raw(id) { return state.tasks[id] || {}; }
@@ -34,7 +111,6 @@
     return task.deps.every(isComplete) ? "ready" : "pending";
   }
   function blockers(task) { return task.deps.filter(d => !isComplete(d)).map(d => byId[d]); }
-
   const STATUS_LABEL = { pending:"Pending", ready:"Ready", in_progress:"In progress", blocked:"Blocked", complete:"Complete" };
 
   function toast(msg) {
@@ -53,16 +129,18 @@
     if (status === "in_progress" && !rec.startedAt) rec.startedAt = Date.now();
     if (status === "complete") rec.completedAt = Date.now();
     if (status === "ready") { delete rec.startedAt; delete rec.completedAt; }
+    patch(["tasks", id], rec);
     if (status === "blocked") toast(D.notifications.blocked);
     if (status === "complete") {
       if (SPECIAL[id]) toast(D.notifications[SPECIAL[id]]);
       const newly = D.tasks.filter(t => statusOf(t) === "ready" && !before.has(t.id));
       if (newly.length && !SPECIAL[id]) toast(D.notifications.unlocked + " (" + newly.map(t => t.id).join(", ") + ")");
       if (D.tasks.every(t => isComplete(t.id)) && !state.finishedAt) {
-        state.finishedAt = Date.now(); toast("MISSION ACCOMPLISHED — " + D.notifications.complete);
+        state.finishedAt = Date.now(); patch(["finishedAt"], state.finishedAt);
+        toast("MISSION ACCOMPLISHED — " + D.notifications.complete);
       }
     }
-    save(); render();
+    render();
   }
 
   function fmtClock(ms) {
@@ -71,7 +149,6 @@
     return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
   }
   function elapsed() { return state.startedAt ? (state.finishedAt || Date.now()) - state.startedAt : null; }
-
   function progress() {
     const done = D.tasks.filter(t => isComplete(t.id)).length;
     return { done, total: D.tasks.length, pct: Math.round(100 * done / D.tasks.length) };
@@ -85,11 +162,16 @@
       D.tasks.some(t => t.owner === r && statusOf(t) === "in_progress") ||
       D.support.some(s => (state.support[s.id] || {}).claimedBy === r && (state.support[s.id] || {}).status === "in_progress"));
   }
-  function roleChip(role) {
-    const r = D.roles[role];
-    return `<span class="chip" style="--c:${r.color}">${role}</span>`;
-  }
+  function roleChip(role) { return `<span class="chip" style="--c:${D.roles[role].color}">${role}</span>`; }
   function personLabel(role) { return state.names[role] ? `${esc(state.names[role])} (${role})` : role; }
+  function shareLink() {
+    const u = new URL("index.html", location.href); u.searchParams.set("room", room); return u.href;
+  }
+  function syncBadge() {
+    return DB
+      ? `<span class="small">${syncStatus === "live" ? "🟢 Live sync" : syncStatus === "error" ? "🔴 Sync error" : "🟡 Connecting…"} · room <strong>${room}</strong></span>`
+      : `<span class="small">⚪ Local only (no sync configured)</span>`;
+  }
 
   function taskCard(task, opts = {}) {
     const st = statusOf(task), rec = raw(task.id);
@@ -125,7 +207,6 @@
     setTask(b.dataset.id, map[b.dataset.act]);
   });
 
-  // 1s ticker for clocks without full re-render
   setInterval(() => {
     document.querySelectorAll(".tick[data-since]").forEach(el => el.textContent = fmtClock(Date.now() - +el.dataset.since));
     const c = document.getElementById("elapsed");
@@ -134,24 +215,40 @@
 
   function nav(active) {
     const pages = [["index.html","Overview"],["my-tasks.html","My tasks"],["board.html","All tasks"],["risks.html","Risks"],["docs.html","Documentation"]];
-    return `<header><a class="brand" href="index.html">🍲 OPERATION SALMON CHOWDER</a>
-      <div class="tagline">Five people. One pot. Zero tolerance for unauthorized celery.</div>
-      <nav>${pages.map(([h,l]) => `<a href="${h}" class="${h === active ? "on" : ""}">${l}</a>`).join("")}</nav></header>`;
+    const q = "?room=" + room;
+    return `<header><a class="brand" href="index.html${q}">🍲 OPERATION SALMON CHOWDER</a>
+      <div class="tagline">Five people. One pot. Zero tolerance for unauthorized celery. ${syncBadge()}</div>
+      <nav>${pages.map(([h,l]) => `<a href="${h}${q}" class="${h === active ? "on" : ""}">${l}</a>`).join("")}</nav></header>`;
   }
   function footer() {
-    return `<footer>Agile Chowder Development · State is stored on this device only (GitHub Pages has no server).
-      Use Export/Import on the Overview to move state between phones, or run one host device as source of truth.</footer>`;
+    return `<footer>Agile Chowder Development · ${DB
+      ? "Shared state syncs live via Firebase Realtime Database (room <strong>" + room + "</strong>). Anyone with the room link can view and update this operation."
+      : "State is stored on this device only."}</footer>`;
   }
 
   let renderFn = () => {};
   function render() { renderFn(); }
   window.OSCApp = {
-    D, byId, state, save, esc, statusOf, isComplete, blockers, STATUS_LABEL,
+    D, byId, state, esc, statusOf, isComplete, blockers, STATUS_LABEL,
     toast, setTask, fmtClock, elapsed, progress, currentPhase, activeRoles,
-    roleChip, personLabel, taskCard, nav, footer,
+    roleChip, personLabel, taskCard, nav, footer, render, patch, room, shareLink,
+    get syncStatus() { return syncStatus; },
+    setMyRole(role) {
+      state.myRole = role;
+      if (role) localStorage.setItem("osc-myrole-" + room, role);
+      else localStorage.removeItem("osc-myrole-" + room);
+    },
     onRender(fn) { renderFn = fn; fn(); },
-    reset() { state = blank(); window.OSCApp.state = state; save(); render(); },
-    exportState() { return JSON.stringify(state); },
-    importState(json) { state = Object.assign(blank(), JSON.parse(json)); window.OSCApp.state = state; save(); render(); }
+    reset() {
+      const myRole = state.myRole;
+      state = blank(); state.myRole = myRole; window.OSCApp.state = state;
+      putWhole(); render();
+    },
+    exportState() { return JSON.stringify(sharedState()); },
+    importState(json) {
+      const myRole = state.myRole;
+      state = Object.assign(blank(), JSON.parse(json)); state.myRole = myRole;
+      window.OSCApp.state = state; putWhole(); render();
+    }
   };
 })();

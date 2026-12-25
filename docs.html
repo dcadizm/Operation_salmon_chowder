@@ -2,7 +2,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Operation SALMON CHOWDER — Documentation</title><link rel="stylesheet" href="style.css"></head>
 <body><div id="nav"></div><main id="app"></main><div id="foot"></div>
-<script src="data.js"></script><script src="app.js"></script><script>
+<script src="data.js"></script><script src="firebase-config.js"></script><script src="app.js"></script><script>
 const A = window.OSCApp, D = A.D;
 document.getElementById("nav").innerHTML = A.nav("docs.html");
 document.getElementById("foot").innerHTML = A.footer();
@@ -110,10 +110,11 @@ ${D.risks.map(r => `<tr><td>${esc(r.name)}</td><td class="sev sev-${r.severity}"
 (Pending → Ready → In Progress → Complete, Blocked from In Progress), dependency engine,
 project + task timers, utilization monitor, BSI publishing, support task pool, milestone tracker,
 blocker display, release management, completion screen.</p>
-<p><strong>Not yet:</strong> synchronized shared state across five devices — GitHub Pages is static hosting
-with no server. State currently lives per-device (localStorage) with export/import on the Overview.
-A small backend (e.g. Firebase) would close this gap; the state layer in <code>app.js</code> is the only
-part that needs to change.</p>
+<p><strong>Synchronized shared state:</strong> implemented via Firebase Realtime Database. The site stays on
+GitHub Pages; shared state lives at <code>/rooms/&lt;room-code&gt;</code> in Firebase and every device with the
+crew link receives live updates. Writes are granular (one task/name/risk at a time). Your own role selection
+stays on your device; the name claim on a role is shared. Anyone with the room link can update the operation —
+share it with the crew, not the internet. Export/import on the Overview remains as a backup.</p>
 <table><tr><th>Trigger</th><th>Notification</th></tr>
 ${Object.entries(D.notifications).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}
 </table></details>
