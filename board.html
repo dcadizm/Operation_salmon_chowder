@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operation SALMON CHOWDER — All tasks</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="nav"></div><main id="app"></main><div id="foot"></div>
+<script src="data.js"></script><script src="app.js"></script><script>
+const A = window.OSCApp, D = A.D;
+document.getElementById("nav").innerHTML = A.nav("board.html");
+document.getElementById("foot").innerHTML = A.footer();
+let fRole = "ALL", fStatus = "ALL", fPhase = "ALL";
+
+function filterBar(label, values, current, attr) {
+  return `<div class="filters"><span class="small" style="align-self:center">${label}</span>` +
+    values.map(v => `<button data-${attr}="${v}" class="${current === v ? "on" : ""}">${v}</button>`).join("") + `</div>`;
+}
+
+function render() {
+  const p = A.progress();
+  const counts = {};
+  for (const t of D.tasks) counts[A.statusOf(t)] = (counts[A.statusOf(t)] || 0) + 1;
+  let html = `<h2>All tasks — ${p.done}/${p.total} complete (${p.pct}%)</h2>
+    <div class="bar"><i style="width:${p.pct}%"></i></div>
+    <p class="small">${Object.entries(A.STATUS_LABEL).map(([k,l]) => `${l}: ${counts[k] || 0}`).join(" · ")}</p>`
+    + filterBar("Role", ["ALL", ...Object.keys(D.roles)], fRole, "frole")
+    + filterBar("Status", ["ALL", "ready", "in_progress", "blocked", "pending", "complete"], fStatus, "fstatus")
+    + filterBar("Phase", ["ALL", "1", "2", "3", "4", "5"], fPhase, "fphase");
+
+  for (const ph of D.phases) {
+    if (fPhase !== "ALL" && +fPhase !== ph.n) continue;
+    const ts = D.tasks.filter(t => t.phase === ph.n
+      && (fRole === "ALL" || t.owner === fRole)
+      && (fStatus === "ALL" || A.statusOf(t) === fStatus));
+    if (!ts.length) continue;
+    const all = D.tasks.filter(t => t.phase === ph.n);
+    html += `<h2>Phase ${ph.n} — ${A.esc(ph.name)} <span class="small">${ph.window} · ${all.filter(t => A.isComplete(t.id)).length}/${all.length} done · milestone: ${A.esc(ph.milestone)}</span></h2>`
+      + ts.map(t => A.taskCard(t)).join("");
+  }
+  if (!D.tasks.some(t => (fRole === "ALL" || t.owner === fRole) && (fStatus === "ALL" || A.statusOf(t) === fStatus) && (fPhase === "ALL" || t.phase === +fPhase)))
+    html += `<p>No tasks match. The chowder abides.</p>`;
+  document.getElementById("app").innerHTML = html;
+  document.querySelectorAll("[data-frole]").forEach(b => b.onclick = () => { fRole = b.dataset.frole; render(); });
+  document.querySelectorAll("[data-fstatus]").forEach(b => b.onclick = () => { fStatus = b.dataset.fstatus; render(); });
+  document.querySelectorAll("[data-fphase]").forEach(b => b.onclick = () => { fPhase = b.dataset.fphase; render(); });
+}
+A.onRender(render);
+</script></body></html>

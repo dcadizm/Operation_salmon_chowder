@@ -1,0 +1,51 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operation SALMON CHOWDER — Risk register</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="nav"></div><main id="app"></main><div id="foot"></div>
+<script src="data.js"></script><script src="app.js"></script><script>
+const A = window.OSCApp, D = A.D;
+document.getElementById("nav").innerHTML = A.nav("risks.html");
+document.getElementById("foot").innerHTML = A.footer();
+const ORDER = { Catastrophic: 0, Critical: 1, High: 2, Medium: 3 };
+
+function render() {
+  const s = A.state;
+  const risks = [...D.risks].sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+  const open = risks.filter(r => (s.risks[r.id] || "open") === "open");
+  document.getElementById("app").innerHTML = `
+  <h2>Risk register — ${open.length} open of ${risks.length}</h2>
+  <p class="small">Escalation policy: raise blockers verbally. No emails, tickets or escalation meetings.
+  Mark a risk mitigated when its control is in place; materialized when it actually happened (then we eat the consequences, literally).</p>
+  ${risks.map(r => {
+    const st = s.risks[r.id] || "open";
+    return `<article class="task ${st === "open" ? "st-blocked" : st === "materialized" ? "st-in_progress" : "st-complete"}">
+      <div class="task-head"><strong>${r.id} · ${A.esc(r.name)}</strong>
+      <span class="status">${st}</span></div>
+      <div class="meta">Severity: <span class="sev sev-${r.severity}">${r.severity}</span></div>
+      <p>Mitigation: ${A.esc(r.mitigation)}</p>
+      <div class="actions">
+        ${st !== "mitigated" ? `<button class="btn" data-risk="${r.id}" data-to="mitigated">Mark mitigated</button>` : ""}
+        ${st !== "materialized" ? `<button class="btn" data-risk="${r.id}" data-to="materialized">It happened</button>` : ""}
+        ${st !== "open" ? `<button class="btn ghost" data-risk="${r.id}" data-to="open">Reopen</button>` : ""}
+      </div></article>`;
+  }).join("")}
+  <h2>Governance</h2>
+  <div class="card"><ul>
+    <li><strong>Utilization:</strong> minimum four active contributors whenever meaningful work is available.</li>
+    <li><strong>Change control:</strong> ingredient additions require unanimous stakeholder approval.</li>
+    <li><strong>Salinity:</strong> unauthorized salting constitutes a production incident.</li>
+    <li><strong>Escalation:</strong> verbally. No emails, tickets or escalation meetings.</li>
+    <li><strong>Meetings:</strong> exceeding 30 seconds require beverages.</li>
+    <li><strong>Ownership:</strong> whoever creates a mess owns its remediation.</li>
+    <li><strong>Quality:</strong> tasting is encouraged. Inventory depletion is not.</li>
+    <li><strong>Launch:</strong> all portions ready before general availability.</li>
+    <li><strong>Retrospective:</strong> over dinner. No written action items.</li>
+  </ul></div>`;
+  document.querySelectorAll("[data-risk]").forEach(b => b.onclick = () => {
+    s.risks[b.dataset.risk] = b.dataset.to; A.save();
+    if (b.dataset.to === "materialized") A.toast("Risk materialized. Blame has not yet been assigned.");
+    render();
+  });
+}
+A.onRender(render);
+</script></body></html>

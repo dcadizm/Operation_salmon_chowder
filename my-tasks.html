@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operation SALMON CHOWDER — My tasks</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="nav"></div><main id="app"></main><div id="foot"></div>
+<script src="data.js"></script><script src="app.js"></script><script>
+const A = window.OSCApp, D = A.D;
+document.getElementById("nav").innerHTML = A.nav("my-tasks.html");
+document.getElementById("foot").innerHTML = A.footer();
+
+function render() {
+  const s = A.state, role = s.myRole;
+  let html = `<h2>Select your role</h2><div class="rolepick">` +
+    Object.entries(D.roles).map(([code, r]) => `
+      <button data-role="${code}" style="--c:${r.color}" class="${role === code ? "sel" : ""}">
+        <strong>${code}</strong><span class="t">${A.esc(r.title)}</span>
+        <span class="t">${s.names[code] ? "👤 " + A.esc(s.names[code]) : "unclaimed"}</span>
+      </button>`).join("") + `</div>`;
+
+  if (role) {
+    const r = D.roles[role];
+    html += `<div class="card"><strong>${role} — ${A.esc(r.title)}</strong><p>${A.esc(r.resp)}</p>
+      <label>Your name (human resource provisioning)</label>
+      <div class="row"><input id="nameBox" value="${A.esc(s.names[role] || "")}" placeholder="Name">
+      <button class="btn" id="nameBtn" style="flex:0 0 auto">Save</button></div></div>`;
+
+    if (role === "EFFO") {
+      html += `<div class="card"><strong>🧂 Salinity governance</strong>
+        <p class="small">Publish the Baseline Salinity Index after F01 tasting. Final salt authorization only after salmon + bacon integration. Unauthorized salting is a production incident.</p>
+        <div class="actions">${["LOW","MEDIUM","HIGH"].map(v =>
+          `<button class="btn ${s.bsi === v ? "sel" : ""}" data-bsi="${v}">${v}</button>`).join("")}</div>
+        ${s.bsi === "HIGH" ? `<p class="overdue">SALT DEPLOYMENT FREEZE IN EFFECT.</p>` : ""}</div>`;
+    }
+
+    const mine = D.tasks.filter(t => t.owner === role);
+    const groups = [["in_progress","🔥 In progress"],["ready","✅ Ready now"],["blocked","⛔ Blocked"],
+                    ["pending","⏳ Waiting on dependencies"],["complete","✔ Complete"]];
+    for (const [st, label] of groups) {
+      const ts = mine.filter(t => A.statusOf(t) === st);
+      if (ts.length) html += `<h2>${label} (${ts.length})</h2>` + ts.map(t => A.taskCard(t)).join("");
+    }
+
+    html += `<h2>Support task pool</h2>
+      <p class="small">Blocked or idle? Claim one. Minimum 80% utilization — at least four of five actively contributing.
+      Do not create unnecessary work solely to meet utilization targets.</p>` +
+      D.support.map(x => {
+        const rec = s.support[x.id] || {};
+        const st = rec.status || "available";
+        return `<article class="task st-${st === "complete" ? "complete" : st === "in_progress" ? "in_progress" : "ready"}">
+          <div class="task-head"><strong>${x.id} · ${A.esc(x.title)}</strong>
+          <span class="status">${st === "available" ? "Available" : st === "in_progress" ? "Claimed by " + A.personLabel(rec.claimedBy) : "Done by " + A.personLabel(rec.claimedBy)}</span></div>
+          <div class="meta">${x.minutes ? "est. " + x.minutes + " min" : "variable duration"}</div>
+          <div class="actions">
+            ${st === "available" ? `<button class="btn primary" data-sup-claim="${x.id}">Claim</button>` : ""}
+            ${st === "in_progress" && rec.claimedBy === role ? `<button class="btn primary" data-sup-done="${x.id}">Mark complete</button>
+              <button class="btn ghost" data-sup-drop="${x.id}">Release</button>` : ""}
+            ${st === "complete" ? `<button class="btn ghost" data-sup-drop="${x.id}">Reopen</button>` : ""}
+          </div></article>`;
+      }).join("");
+  } else {
+    html += `<p class="small" style="margin-top:14px">Claim one of the five unique roles to see your tasks. Compensation remains unchanged.</p>`;
+  }
+  document.getElementById("app").innerHTML = html;
+
+  document.querySelectorAll("[data-role]").forEach(b => b.onclick = () => {
+    s.myRole = b.dataset.role; A.save(); A.toast(D.notifications.role); render();
+  });
+  const nb = document.getElementById("nameBtn");
+  if (nb) nb.onclick = () => {
+    s.names[role] = document.getElementById("nameBox").value.trim(); A.save();
+    A.toast(D.notifications.join); render();
+  };
+  document.querySelectorAll("[data-bsi]").forEach(b => b.onclick = () => {
+    s.bsi = b.dataset.bsi; A.save();
+    A.toast(s.bsi === "HIGH" ? D.notifications.highBsi : "BSI published: " + s.bsi); render();
+  });
+  document.querySelectorAll("[data-sup-claim]").forEach(b => b.onclick = () => {
+    s.support[b.dataset.supClaim] = { claimedBy: role, status: "in_progress", startedAt: Date.now() };
+    A.save(); A.toast(D.notifications.support); render();
+  });
+  document.querySelectorAll("[data-sup-done]").forEach(b => b.onclick = () => {
+    const rec = s.support[b.dataset.supDone]; rec.status = "complete"; rec.completedAt = Date.now();
+    A.save(); render();
+  });
+  document.querySelectorAll("[data-sup-drop]").forEach(b => b.onclick = () => {
+    delete s.support[b.dataset.supDrop]; A.save(); render();
+  });
+}
+A.onRender(render);
+</script></body></html>

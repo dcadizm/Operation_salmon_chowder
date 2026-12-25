@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operation SALMON CHOWDER — Overview</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="nav"></div><main id="app"></main><div id="foot"></div>
+<script src="data.js"></script><script src="app.js"></script><script>
+const A = window.OSCApp, D = A.D;
+document.getElementById("nav").innerHTML = A.nav("index.html");
+document.getElementById("foot").innerHTML = A.footer();
+
+A.onRender(() => {
+  const s = A.state, p = A.progress(), phase = A.currentPhase();
+  const active = A.activeRoles();
+  const util = Math.round(100 * active.length / 5);
+  const served = A.isComplete("D07"), allDone = p.done === p.total;
+  const rel = D.release.map(([label, id]) => ({ label, ok: id ? A.isComplete(id) : s.celeryIncidents === 0 }));
+  const relOk = rel.filter(r => r.ok).length;
+  const openRisks = D.risks.filter(r => (s.risks[r.id] || "open") === "open");
+  const nowDoing = Object.keys(D.roles).map(r => {
+    const t = D.tasks.find(t => t.owner === r && A.statusOf(t) === "in_progress");
+    const sup = D.support.find(x => (s.support[x.id] || {}).claimedBy === r && (s.support[x.id] || {}).status === "in_progress");
+    const next = D.tasks.find(t => t.owner === r && A.statusOf(t) === "ready");
+    return { r, t, sup, next };
+  });
+
+  document.getElementById("app").innerHTML = `
+  ${allDone ? `<div class="banner">🏆 MISSION ACCOMPLISHED<br><span class="small">Five contributors. One chowder. Zero unauthorized vegetables.</span></div>`
+    : served ? `<div class="banner">🍲 CHOWDER IS GENERALLY AVAILABLE</div>` : ""}
+  ${s.bsi === "HIGH" ? `<div class="banner freeze">🧂 SALT DEPLOYMENT FREEZE IN EFFECT</div>` : ""}
+
+  <div class="grid">
+    <div class="stat"><div class="v" id="elapsed">${s.startedAt ? A.fmtClock(A.elapsed()) : "00:00"}</div><div class="l">Elapsed (target 45–55 min)</div></div>
+    <div class="stat"><div class="v">${p.pct}%</div><div class="l">Complete · ${p.done}/${p.total} tasks</div></div>
+    <div class="stat"><div class="v">${util}%</div><div class="l">Utilization · ${active.length}/5 working (min 80%)</div></div>
+    <div class="stat"><div class="v">${s.bsi || "—"}</div><div class="l">Baseline Salinity Index</div></div>
+    <div class="stat"><div class="v">${phase ? "Phase " + phase.n : "Done"}</div><div class="l">${phase ? A.esc(phase.name) + " · next: " + A.esc(phase.milestone) : "No follow-up meetings"}</div></div>
+    <div class="stat"><div class="v">${relOk}/9</div><div class="l">Release criteria satisfied</div></div>
+  </div>
+  <div class="bar"><i style="width:${p.pct}%"></i></div>
+
+  <div class="card"><div class="row">
+    ${!s.startedAt ? `<button class="btn primary" id="startBtn">▶ Start operation (kickoff)</button>`
+      : `<span>Operation underway since ${new Date(s.startedAt).toLocaleTimeString()}${s.finishedAt ? " · finished " + new Date(s.finishedAt).toLocaleTimeString() : ""}</span>`}
+    <button class="btn ghost" id="resetBtn">Reset project</button>
+  </div>
+  <p class="small">Pick your role on <a href="my-tasks.html">My tasks</a>. Tasks unlock automatically when their dependencies complete.</p></div>
+
+  <h2>Who's doing what</h2>
+  <table><tr><th>Role</th><th>Now</th><th>Next ready</th></tr>
+  ${nowDoing.map(({r,t,sup,next}) => `<tr><td>${A.roleChip(r)} ${A.esc(s.names[r] || "")}</td>
+    <td>${t ? `${t.id} · ${A.esc(t.title)}` : sup ? `${sup.id} · ${A.esc(sup.title)} (support)` : "<span class='small'>idle — claim a support task</span>"}</td>
+    <td>${next ? `${next.id} · ${A.esc(next.title)}` : "—"}</td></tr>`).join("")}
+  </table>
+  ${s.startedAt && active.length < 4 && !allDone ? `<p class="small">⚠ Utilization breach detected. Locate a sponge.</p>` : ""}
+
+  <h2>Milestones</h2>
+  <table><tr><th>Phase</th><th>Window</th><th>Milestone</th><th>Status</th></tr>
+  ${D.phases.map(ph => { const ts = D.tasks.filter(t => t.phase === ph.n);
+    const d = ts.filter(t => A.isComplete(t.id)).length;
+    return `<tr><td>${ph.n}. ${A.esc(ph.name)}</td><td>${ph.window}</td><td>${A.esc(ph.milestone)}</td>
+    <td>${d === ts.length ? "✅ done" : d + "/" + ts.length + " tasks"}</td></tr>`; }).join("")}
+  </table>
+
+  <h2>Release criteria (${relOk}/9)</h2>
+  <ul class="check">${rel.map(r => `<li class="${r.ok ? "ok" : "no"}">${r.ok ? "☑" : "☐"} ${A.esc(r.label)}</li>`).join("")}</ul>
+
+  <h2>Open risks (${openRisks.length})</h2>
+  ${openRisks.length ? `<table><tr><th>Risk</th><th>Severity</th><th>Mitigation</th></tr>
+    ${openRisks.slice(0,5).map(r => `<tr><td>${A.esc(r.name)}</td><td class="sev sev-${r.severity}">${r.severity}</td><td>${A.esc(r.mitigation)}</td></tr>`).join("")}
+    </table><p class="small"><a href="risks.html">Full risk register →</a></p>`
+    : `<p>All risks mitigated. Suspicious, but accepted.</p>`}
+
+  <h2>Post-project report</h2>
+  <div class="card">
+    <table>
+      <tr><td>Total duration</td><td>${s.startedAt ? A.fmtClock(A.elapsed()) + " (est. 45–55 min)" : "not started"}</td></tr>
+      ${Object.keys(D.roles).map(r => `<tr><td>${A.personLabel(r)} — tasks completed</td>
+        <td>${D.tasks.filter(t => t.owner === r && A.isComplete(t.id)).length}/${D.tasks.filter(t => t.owner === r).length}
+        · support: ${D.support.filter(x => (s.support[x.id] || {}).claimedBy === r && (s.support[x.id] || {}).status === "complete").length}</td></tr>`).join("")}
+      <tr><td>Final BSI</td><td>${s.bsi || "—"}</td></tr>
+      <tr><td>Unauthorized celery incidents</td><td>${s.celeryIncidents} (target: zero)
+        <button class="btn ghost" id="celeryBtn">+1 incident</button></td></tr>
+      <tr><td>Leaking bread bowls</td><td>${s.leakingBowls}
+        <button class="btn ghost" id="leakBtn">+1 leak</button></td></tr>
+      <tr><td>Customer satisfaction</td><td>${[1,2,3,4,5].map(n =>
+        `<button class="btn ${s.satisfaction === n ? "sel" : ""}" data-sat="${n}">${n}</button>`).join(" ")}</td></tr>
+    </table>
+  </div>
+
+  <h2>Move state between devices</h2>
+  <div class="card">
+    <p class="small">GitHub Pages is static — no server syncs the five phones. Either run one host device as
+    source of truth, or copy this state code to another device. (A Firebase/Supabase backend would make it truly multiplayer.)</p>
+    <div class="row"><button class="btn" id="exportBtn">Copy state code</button></div>
+    <label>Import state code</label><textarea id="importBox" rows="3" placeholder="Paste state code…"></textarea>
+    <div class="actions"><button class="btn" id="importBtn">Import</button></div>
+  </div>`;
+
+  const $ = id => document.getElementById(id);
+  if ($("startBtn")) $("startBtn").onclick = () => { s.startedAt = Date.now(); A.save(); A.toast(D.notifications.start); A.onRender(arguments.callee); location.reload(); };
+  $("resetBtn").onclick = () => { if (confirm("Reset the whole operation? All task progress on this device is cleared.")) A.reset(); };
+  $("celeryBtn").onclick = () => { s.celeryIncidents++; A.save(); A.toast(D.notifications.scope); location.reload(); };
+  $("leakBtn").onclick = () => { s.leakingBowls++; A.save(); location.reload(); };
+  document.querySelectorAll("[data-sat]").forEach(b => b.onclick = () => { s.satisfaction = +b.dataset.sat; A.save(); location.reload(); });
+  $("exportBtn").onclick = async () => {
+    try { await navigator.clipboard.writeText(A.exportState()); A.toast("State code copied."); }
+    catch (e) { $("importBox").value = A.exportState(); A.toast("Copy the code from the box below."); }
+  };
+  $("importBtn").onclick = () => {
+    try { A.importState($("importBox").value.trim()); A.toast("State imported."); }
+    catch (e) { A.toast("That code didn't parse. Blame has not yet been assigned."); }
+  };
+});
+</script></body></html>

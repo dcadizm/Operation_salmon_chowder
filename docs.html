@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Operation SALMON CHOWDER — Documentation</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="nav"></div><main id="app"></main><div id="foot"></div>
+<script src="data.js"></script><script src="app.js"></script><script>
+const A = window.OSCApp, D = A.D;
+document.getElementById("nav").innerHTML = A.nav("docs.html");
+document.getElementById("foot").innerHTML = A.footer();
+const esc = A.esc;
+
+document.getElementById("app").innerHTML = `
+<h2>Documentation</h2>
+<p>Strategic Alignment, Logistics, Mobilization, Operations &amp; Nutrition.
+Transcribed in full from the source document <em>Operation_Salmon_Chowder.pdf</em> (Execution Plan / Website Handoff).</p>
+
+<details open><summary>01 / Project charter</summary>
+<table>
+<tr><td>Objective</td><td>Deliver smoked salmon chowder in sourdough bread bowls</td></tr>
+<tr><td>Customers</td><td>5–6 hungry stakeholders</td></tr>
+<tr><td>Human resources</td><td>5</td></tr>
+<tr><td>Estimated duration</td><td>45–55 minutes</td></tr>
+<tr><td>Resource utilization</td><td>Minimum 80% throughout active execution</td></tr>
+<tr><td>Methodology</td><td>Agile Chowder Development</td></tr>
+<tr><td>Executive sponsor</td><td>Whoever bought the ingredients</td></tr>
+<tr><td>Definition of done</td><td>Everyone fed, kitchen clean, no follow-up meetings</td></tr>
+</table></details>
+
+<details open><summary>02 / Bill of materials</summary>
+<table><tr><th>Ingredient</th><th>Quantity</th><th>Owner</th></tr>
+${D.bom.map(([i,q,o]) => `<tr><td>${esc(i)}</td><td>${esc(q)}</td><td>${A.roleChip(o)}</td></tr>`).join("")}
+</table>
+<p><strong>Scope constraints:</strong> salmon is already smoked, sealed and ready to eat; warm it gently.
+No celery, thyme or unauthorized ingredients.</p></details>
+
+<details open><summary>03 / Organizational structure</summary>
+${Object.entries(D.roles).map(([c,r]) => `<p>${A.roleChip(c)} <strong>${esc(r.title)}</strong><br>${esc(r.resp)}</p>`).join("")}
+</details>
+
+<details><summary>04 / Master execution schedule</summary>
+<table><tr><th>Phase</th><th>Target time</th><th>Milestone</th></tr>
+${D.phases.map(p => `<tr><td>${p.n}. ${esc(p.name)}</td><td>${p.window}</td><td>${esc(p.milestone)}</td></tr>`).join("")}
+</table>
+<table><tr><th>Role</th><th>Mobilize</th><th>Prepare</th><th>Integrate</th><th>Release</th></tr>
+<tr><td>EFFO</td><td>BSI</td><td>Salmon + parsley</td><td>Taste + support</td><td>Salmon, seasoning, garnish</td></tr>
+<tr><td>CPO</td><td>Peel</td><td>Dice + certify</td><td>Tenderness</td><td>Blend, portion</td></tr>
+<tr><td>BOM</td><td>Dice</td><td>Fry</td><td>Drain + clean</td><td>Reintegrate, shutdown</td></tr>
+<tr><td>DBI</td><td>Inspect</td><td>Hollow</td><td>Toast + inspect</td><td>Stage, serve</td></tr>
+<tr><td>SCIM</td><td>Onion</td><td>Liquids + sauté</td><td>Stock + simmer</td><td>Cream, release</td></tr>
+</table>
+<p>Tasks unlock on dependencies, not scheduled times. Estimates are planning assumptions, not contractual
+commitments. If necessary, stretch the schedule rather than rush cooking.</p></details>
+
+<details><summary>05 / Detailed task backlog (${D.tasks.length} tasks)</summary>
+<p class="small">Live status and completion controls are on <a href="board.html">All tasks</a> and
+<a href="my-tasks.html">My tasks</a>. A task becomes eligible once all listed dependencies are complete.</p>
+${D.phases.map(p => `<h3>Phase ${p.n} — ${esc(p.name)}</h3>` +
+  D.tasks.filter(t => t.phase === p.n).map(t => A.taskCard(t, { actions: false })).join("")).join("")}
+</details>
+
+<details><summary>06 / Baseline Salinity Index (BSI)</summary>
+<p>The EFFO must taste salmon at kickoff, before any salt decision. Publish it on
+<a href="my-tasks.html">My tasks</a> (EFFO role).</p>
+<table><tr><th>BSI</th><th>Finding</th><th>Operational response</th></tr>
+<tr><td>LOW</td><td>Mildly salted salmon</td><td>Salt adjustment may be needed at final tasting.</td></tr>
+<tr><td>MEDIUM</td><td>Noticeably salted salmon</td><td>Withhold salt until final integration.</td></tr>
+<tr><td>HIGH</td><td>Very salty salmon</td><td>Immediate salt deployment freeze.</td></tr></table>
+<p>Regardless of initial BSI, final salt authorization occurs after salmon and bacon integration.
+<strong>Sampling is a legitimate business requirement. Excessive sampling is inventory theft.</strong></p></details>
+
+<details><summary>07 / Critical dependency map</summary>
+<table><tr><th>Sequence</th><th>Input / gate</th></tr>
+<tr><td>Bacon processing + onion and garlic</td><td>B02 and I02 complete → sauté aromatics (I03)</td></tr>
+<tr><td>Aromatics + diced potatoes</td><td>I03 and P03 complete → add potatoes and stock (I04)</td></tr>
+<tr><td>Simmer until tender</td><td>I04 → P04 and I05; fork tenderness required</td></tr>
+<tr><td>Blend base + cream</td><td>P04 and I05 → P05 → I06</td></tr>
+<tr><td>Add salmon and bacon</td><td>I06 + prepared salmon/bacon → F06 and B05</td></tr>
+<tr><td>Final taste and shutdown</td><td>F06 + B05 → F07 → B06</td></tr>
+<tr><td>Bread bowls ready</td><td>D01 → D02 → D03 → D04 → D05</td></tr>
+<tr><td>Release, portion, garnish, serve</td><td>F07 + B06 + D05 → I07 → P07 → F08 → D07 (D06 also required) → I08</td></tr>
+</table></details>
+
+<details><summary>08 / Resource utilization policy</summary>
+<p>At least four of five participants should actively contribute whenever meaningful work is available.
+Blocked participants must claim a support task. Beverage breaks are permitted one resource at a time.
+Support tasks are claimable by any participant on <a href="my-tasks.html">My tasks</a>.
+Do not create unnecessary work solely to meet utilization targets.</p>
+<table><tr><th>ID</th><th>Support task</th><th>Duration</th></tr>
+${D.support.map(x => `<tr><td>${x.id}</td><td>${esc(x.title)}</td><td>${x.minutes ? x.minutes + " min" : "Variable"}</td></tr>`).join("")}
+</table></details>
+
+<details><summary>09 / Risk register</summary>
+<p>Live register with open/mitigated/materialized status: <a href="risks.html">Risks page</a>.</p>
+<table><tr><th>Risk</th><th>Severity</th><th>Mitigation</th></tr>
+${D.risks.map(r => `<tr><td>${esc(r.name)}</td><td class="sev sev-${r.severity}">${r.severity}</td><td>${esc(r.mitigation)}</td></tr>`).join("")}
+</table></details>
+
+<details><summary>10 / Governance</summary><ul>
+<li><strong>Utilization:</strong> minimum four active contributors whenever meaningful work is available.</li>
+<li><strong>Change control:</strong> ingredient additions require unanimous stakeholder approval.</li>
+<li><strong>Salinity:</strong> unauthorized salting constitutes a production incident.</li>
+<li><strong>Escalation:</strong> raise blockers verbally. No emails, tickets or escalation meetings.</li>
+<li><strong>Meetings:</strong> exceeding 30 seconds require beverages.</li>
+<li><strong>Ownership:</strong> whoever creates a mess owns its remediation.</li>
+<li><strong>Quality:</strong> tasting is encouraged. Inventory depletion is not.</li>
+<li><strong>Launch:</strong> all portions must be ready before general availability.</li>
+<li><strong>Retrospective:</strong> conduct over dinner. No written action items.</li></ul></details>
+
+<details><summary>11–14 / Website brief, data model &amp; notifications</summary>
+<p>Implemented: role selection, personal + shared dashboards, task statuses
+(Pending → Ready → In Progress → Complete, Blocked from In Progress), dependency engine,
+project + task timers, utilization monitor, BSI publishing, support task pool, milestone tracker,
+blocker display, release management, completion screen.</p>
+<p><strong>Not yet:</strong> synchronized shared state across five devices — GitHub Pages is static hosting
+with no server. State currently lives per-device (localStorage) with export/import on the Overview.
+A small backend (e.g. Firebase) would close this gap; the state layer in <code>app.js</code> is the only
+part that needs to change.</p>
+<table><tr><th>Trigger</th><th>Notification</th></tr>
+${Object.entries(D.notifications).map(([k,v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}
+</table></details>
+
+<details><summary>15 / Final release criteria</summary>
+<ul class="check">${D.release.map(([l]) => `<li class="no">☐ ${esc(l)}</li>`).join("")}</ul>
+<p>Live count on the <a href="index.html">Overview</a>: “CHOWDER IS GENERALLY AVAILABLE” when serving is
+complete, “MISSION ACCOMPLISHED” when all criteria, including cleanup, are satisfied.</p></details>
+
+<details><summary>16 / Post-project report</summary>
+<table><tr><th>Metric</th><th>Measurement</th></tr>
+<tr><td>Total project duration</td><td>Actual elapsed time</td></tr>
+<tr><td>Schedule variance</td><td>Actual vs. estimated duration</td></tr>
+<tr><td>Tasks completed</td><td>Per participant</td></tr>
+<tr><td>Resource utilization</td><td>Average percentage</td></tr>
+<tr><td>Most productive participant</td><td>Highest active task time (humorous award, not a quality measure)</td></tr>
+<tr><td>Most blocked participant</td><td>Highest blocked time</td></tr>
+<tr><td>Most helpful participant</td><td>Most support tasks completed</td></tr>
+<tr><td>Final BSI</td><td>Low, Medium or High</td></tr>
+<tr><td>Bread infrastructure failures</td><td>Number of leaking bowls</td></tr>
+<tr><td>Unauthorized celery incidents</td><td>Target: zero</td></tr>
+<tr><td>Customer satisfaction</td><td>Optional 1–5 rating</td></tr></table>
+<p>Distinguish actual measurements from humorous awards. The 80% utilization target and estimated task
+durations are planning assumptions, not guaranteed outcomes. Live values: <a href="index.html">Overview</a>.</p></details>
+
+<div class="banner">MISSION ACCOMPLISHED<br>
+<span class="small">Five contributors. One chowder. Zero unauthorized vegetables.<br>
+Delivered. Delicious. Deliciously overmanaged. No follow-up meeting required.</span></div>`;
+</script></body></html>
