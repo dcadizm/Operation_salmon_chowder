@@ -49,6 +49,16 @@
 
   // ---- sync engine
   let syncStatus = DB ? "connecting" : "off";
+  function setSync(st) {
+    syncStatus = st;
+    const el = document.getElementById("syncBadge");
+    if (el) el.innerHTML = syncBadgeInner();
+  }
+  function syncBadgeInner() {
+    return DB
+      ? `${syncStatus === "live" ? "🟢 Live sync" : syncStatus === "error" ? "🔴 Sync error" : "🟡 Connecting…"} · room <strong>${room}</strong>`
+      : `⚪ Local only (no sync configured)`;
+  }
   let pendingRender = false;
   function roomUrl(path) {
     return DB + "/rooms/" + room + (path && path.length ? "/" + path.join("/") : "") + ".json";
@@ -60,8 +70,8 @@
       method: value == null ? "DELETE" : "PUT",
       headers: { "Content-Type": "application/json" },
       body: value == null ? undefined : JSON.stringify(value)
-    }).then(r => { if (!r.ok) throw new Error(r.status); syncStatus = "live"; })
-      .catch(() => { syncStatus = "error"; toast("Sync failed — change kept on this device only. Check connection."); });
+    }).then(r => { if (!r.ok) throw new Error(r.status); setSync("live"); })
+      .catch(() => { setSync("error"); toast("Sync failed — change kept on this device only. Check connection."); });
   }
   function putWhole() { return patch([], sharedState()); }
 
@@ -95,9 +105,9 @@
   if (DB) {
     const es = new EventSource(roomUrl([]));
     for (const type of ["put", "patch"]) {
-      es.addEventListener(type, e => { syncStatus = "live"; applyRemote(type, JSON.parse(e.data)); });
+      es.addEventListener(type, e => { setSync("live"); applyRemote(type, JSON.parse(e.data)); });
     }
-    es.onerror = () => { if (syncStatus === "live") syncStatus = "connecting"; };
+    es.onerror = () => { if (syncStatus === "live") setSync("connecting"); };
     // Initialize an empty room so the crew link lands on a real operation.
     fetch(roomUrl([])).then(r => r.json()).then(v => { if (v == null) putWhole(); }).catch(() => {});
   }
@@ -167,11 +177,7 @@
   function shareLink() {
     const u = new URL("index.html", location.href); u.searchParams.set("room", room); return u.href;
   }
-  function syncBadge() {
-    return DB
-      ? `<span class="small">${syncStatus === "live" ? "🟢 Live sync" : syncStatus === "error" ? "🔴 Sync error" : "🟡 Connecting…"} · room <strong>${room}</strong></span>`
-      : `<span class="small">⚪ Local only (no sync configured)</span>`;
-  }
+  function syncBadge() { return `<span class="small" id="syncBadge">${syncBadgeInner()}</span>`; }
 
   function taskCard(task, opts = {}) {
     const st = statusOf(task), rec = raw(task.id);
