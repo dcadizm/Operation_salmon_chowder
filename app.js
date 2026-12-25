@@ -121,6 +121,13 @@
     return task.deps.every(isComplete) ? "ready" : "pending";
   }
   function blockers(task) { return task.deps.filter(d => !isComplete(d)).map(d => byId[d]); }
+  const _earliest = {};
+  function earliestStart(task) {
+    if (_earliest[task.id] != null) return _earliest[task.id];
+    _earliest[task.id] = task.deps.length
+      ? Math.max(...task.deps.map(d => earliestStart(byId[d]) + byId[d].minutes)) : 0;
+    return _earliest[task.id];
+  }
   const STATUS_LABEL = { pending:"Pending", ready:"Ready", in_progress:"In progress", blocked:"Blocked", complete:"Complete" };
 
   function toast(msg) {
@@ -206,6 +213,13 @@
         <span class="status st-${st}">${STATUS_LABEL[st]}</span></div>
       <p>${esc(task.instructions)}</p>
       <p class="done-crit">Done: ${esc(task.done)}</p>
+      ${(() => { const det = (D.taskDetails || {})[task.id]; if (!det) return "";
+        const ph = D.phases[task.phase - 1], es = earliestStart(task);
+        return `<div class="detail">
+          <div>🧺 <strong>Inputs:</strong> ${esc(det.inputs)}</div>
+          <div>📐 <strong>Spec:</strong> ${esc(det.spec)}</div>
+          <div>⏱ <strong>When:</strong> Phase ${task.phase} (${ph.window})${es === 0 ? " · start at kickoff" : ` · dependency chain puts it ~${es} min in (estimates)`} · est. ${task.minutes} min. ${esc(det.timing)}</div>
+        </div>`; })()}
       <div class="meta">Phase ${task.phase} · est. ${task.minutes} min${actual ? ` · actual ${actual}` : ""}${st === "in_progress" && rec.startedAt ? ` · running <span class="tick" data-since="${rec.startedAt}">00:00</span>` : ""}${overdue ? ` · <span class="overdue">schedule variance</span>` : ""}</div>
       ${deps}${blockedBy}
       ${actions ? `<div class="actions">${actions}</div>` : ""}

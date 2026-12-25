@@ -73,3 +73,7 @@ border-radius:999px;text-decoration:none;font-size:13px;font-weight:600;backgrou
 .dep-link:active{transform:translateY(1px)}
 .task.highlight{animation:hl 2.2s ease-out}
 @keyframes hl{0%,55%{outline:3px solid var(--warn);background:#4a3517}100%{outline:3px solid transparent}}
+
+.detail{background:var(--card2);border:1px solid var(--line);border-radius:9px;
+padding:8px 11px;margin:8px 0;font-size:14px}
+.detail div{margin:3px 0}
